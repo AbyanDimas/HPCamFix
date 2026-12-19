@@ -1,0 +1,10 @@
+build/
+*.o
+*.dylib
+*.pyc
+__pycache__/
+*.key.pem
+*.p12
+*.srl
+*.csr.pem
+.DS_Store

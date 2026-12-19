@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+: "${LILU_REPO:?Set LILU_REPO to your Lilu checkout path}"
+: "${MACKERNELSDK:?Set MACKERNELSDK to your MacKernelSDK checkout path}"
+
+BUILD_DIR="$ROOT/build"
+OBJ_DIR="$BUILD_DIR/obj"
+KEXT_DIR="$BUILD_DIR/HPCamFix.kext"
+PRODUCT_NAME="HPCamFix"
+MODULE_VERSION="1.2.1"
+
+rm -rf "$BUILD_DIR"
+mkdir -p "$OBJ_DIR" "$KEXT_DIR/Contents/MacOS"
+
+COMMON_FLAGS=(
+  -arch x86_64
+  -mmacosx-version-min=11.0
+  -mkernel
+  -DKERNEL
+  -DKERNEL_PRIVATE
+  -DDRIVER_PRIVATE
+  -DAPPLE
+  -DNeXT
+  -DPRODUCT_NAME="$PRODUCT_NAME"
+  -DMODULE_VERSION="$MODULE_VERSION"
+  -I"$MACKERNELSDK/Headers"
+  -I"$LILU_REPO"
+)
+
+clang++ "${COMMON_FLAGS[@]}" -std=c++17 -fno-rtti -fno-exceptions -Os \
+  -c "$LILU_REPO/Lilu/Library/plugin_start.cpp" -o "$OBJ_DIR/plugin_start.o"
+clang++ "${COMMON_FLAGS[@]}" -std=c++17 -fno-rtti -fno-exceptions -Os \
+  -c "$ROOT/src/HPCamFix.cpp" -o "$OBJ_DIR/HPCamFix.o"
+clang "${COMMON_FLAGS[@]}" -Os \
+  -c "$ROOT/src/kmod_info.c" -o "$OBJ_DIR/kmod_info.o"
+
+ld -arch x86_64 -kext \
+  -platform_version macos 11.0 11.0 \
+  -L"$MACKERNELSDK/Library/universal" \
+  -o "$KEXT_DIR/Contents/MacOS/$PRODUCT_NAME" \
+  "$OBJ_DIR/plugin_start.o" \
+  "$OBJ_DIR/HPCamFix.o" \
+  "$OBJ_DIR/kmod_info.o" \
+  -lkmodc++ -lkmod
+
+cp "$ROOT/resources/Info.plist" "$KEXT_DIR/Contents/Info.plist"
+plutil -lint "$KEXT_DIR/Contents/Info.plist"
+
+echo "=== Mach-O header ==="
+otool -hv "$KEXT_DIR/Contents/MacOS/$PRODUCT_NAME"
+
+echo "=== Required kext entrypoints ==="
+for sym in _kmod_info __realmain __antimain __start __stop _HPCamFix_kern_start _HPCamFix_kern_stop; do
+  nm "$KEXT_DIR/Contents/MacOS/$PRODUCT_NAME" | grep -q " $sym\$" || {
+    echo "MISSING SYMBOL: $sym" >&2
+    exit 1
+  }
+done
+echo "All required symbols present."
+shasum -a 256 "$KEXT_DIR/Contents/MacOS/$PRODUCT_NAME"
