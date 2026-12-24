@@ -9,7 +9,7 @@ BUILD_DIR="$ROOT/build"
 OBJ_DIR="$BUILD_DIR/obj"
 KEXT_DIR="$BUILD_DIR/HPCamFix.kext"
 PRODUCT_NAME="HPCamFix"
-MODULE_VERSION="1.2.1"
+MODULE_VERSION="1.2.2"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$OBJ_DIR" "$KEXT_DIR/Contents/MacOS"
