@@ -2,7 +2,7 @@
 
 Lilu plugin + companion Metal/compiler patch scripts for the **HP TrueVision HD Camera** (`0408:536c`, XHCI `HS03` on Intel Tiger Lake `8086:51ed`) on **HP 14s-dq5xxx** running macOS Sonoma `14.8.9`.
 
-## What `HPCamFix.kext` (`1.2.1`) does
+## What HPCamFix.kext (1.2.2) does
 
 1. **Permanently restores internal camera port `HS03`:**
    - Uses `kextList[0].sys = {true, false}` so Lilu hooks `AppleUSBXHCIPCI` even when already loaded in `BootKernelExtensions.kc`.
@@ -15,9 +15,13 @@ Lilu plugin + companion Metal/compiler patch scripts for the **HP TrueVision HD 
    - Live-verified format flags: `formats=11 blur=11 studio=11 react=11 center=0`.
 
 ### Boot Arguments
-- `-hpcamfixoff` — disable `HPCamFix`.
-- `-hpcamfixdbg` — enable Lilu debug logging.
-- `-hpcamfixnoeffects` — keep `HS03` port fix enabled while skipping `CMIOBaseUnits` / `AVFCapture` format-gate overrides.
+- -hpcamfixoff — disable HPCamFix.
+- -hpcamfixdbg — enable Lilu debug logging.
+- -hpcamfixnoeffects — keep HS03 port fix enabled while skipping CMIOBaseUnits / AVFCapture format-gate overrides.
+- -hpcamnoevict — disable APFS PageGuard neighbour pre-eviction on _vnode_pagein.
+- -hpcamnorevalidate — disable APFS PageGuard original-byte revalidation on _cs_validate_page / _cs_validate_range.
+
+1.2.2 adds APFS compressed-page PageGuard (src/PageGuard.hpp, active on Sonoma and newer) to prevent decmpfs error 94 / SIGBUS crashes on UF_COMPRESSED CMIOBaseUnits and dyld_shared_cache_x86_64h. Detailed live verification notes: [docs/hp14s-notes.md](docs/hp14s-notes.md).
 
 ## Companion Metal / GPU Bundle Patches
 
